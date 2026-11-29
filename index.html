@@ -222,7 +222,7 @@ function mview(){const a=AU()||{},idx=a.idx!==undefined?a.idx:VIEW!==undefined?+
  return `<div class="box hero"><small>خطتي اليوم</small><div class="big">${esc(m.n)}</div>${bar(m.pts,S.set.target)}<small>${num(m.pts)} / ${num(S.set.target)} نقطة · هدفي اليومي ${num(Math.ceil(monthly()/30))} نقطة</small></div>
  <div class="box"><h3>مهامي (${dn} / ${S.set.tasks.length})</h3>${S.set.tasks.map((t,j)=>{const k=idx+"_"+j,on=td[k];return `<label class="chk ${on?"done":""}"><input type="checkbox" ${on?"checked":""} onchange="tick('${k}',this.checked)"><span>${esc(t)}</span></label>`}).join("")}</div>
  ${leaderCard()}${meetBox(true)}<div class="box"><h3>تثبيت على الشاشة</h3><p class="mu">آيفون: زر المشاركة ثم إضافة إلى الشاشة الرئيسية.<br>أندرويد: قائمة المتصفح ⋮ ثم إضافة إلى الشاشة الرئيسية.</p></div>`}
-(async()=>{try{if(window.claude){const u=await claude.use("user");if(u)isOwner=await u.isOwner();db=await claude.use("db");
+(async()=>{await 0;try{if(window.claude){const u=await claude.use("user");if(u)isOwner=await u.isOwner();db=await claude.use("db");
  if(db){const rr=()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;render()};
  db.doc("app/state").onSnapshot(s=>{if(s.exists){try{const d=JSON.parse(s.data().j);if(!isOwner||!S.team.length){S.set=d.set;S.team=d.team;S.meet=d.meet;S.meetAt=d.meetAt}}catch(e){}}else if(isOwner&&S.team.length)save();if(ready)rr()},()=>{});
  db.collection("done").onSnapshot(q=>{q.docs.forEach(x=>{const d=x.id.split("_")[0];try{S.done[d]=Object.assign(S.done[d]||{},JSON.parse(x.data().j))}catch(e){}});if(ready)rr()},()=>{});
@@ -397,6 +397,7 @@ function okReg(i){const r=REG[i];if(S.team.length>=6)return toast("اكتمل ا
 function noReg(i){const r=REG[i];REG.splice(i,1);try{if(db)db.doc("reg/"+r.ph).delete().catch(()=>{})}catch(e){}render()}
 function endSplash(){const s=$("#splash");if(!s||s.dataset.d)return;s.dataset.d=1;s.classList.add("out");setTimeout(()=>s.remove(),700)}
 $("#splash").onclick=endSplash;setTimeout(endSplash,4200);
+function aiErr(e){const c=e&&e.code||"",m=({not_granted:"لم تسمح باستخدام المساعد. اضغط إرسال ثم سماح.",rate_limited:"تجاوزت حد الاستخدام، حاول لاحقاً.",session_expired:"سجّل الدخول إلى Claude من جديد.",na:"المساعد غير متاح في هذه النسخة. افتح الصفحة من رابط Claude الرسمي.",sampling_disabled:"المساعد معطّل لحسابك.",capability_disabled:"المساعد معطّل لهذه الصفحة.",upstream_error:"حدث خلل مؤقت، أعد المحاولة."})[c]||"تعذر الحصول على رد.";return m+" ("+(c||"?")+")"}
 function isDk(){const r=document.documentElement;return r.dataset.theme?r.dataset.theme=="dark":matchMedia("(prefers-color-scheme:dark)").matches}
 function sw(){$("#sw").className="sw"+(isDk()?" on":"")}
 function theme(){document.documentElement.dataset.theme=isDk()?"light":"dark";sw()}
@@ -404,12 +405,12 @@ let CH=[],busy=false;
 const upd=()=>{const c=$("#chat");if(c)c.innerHTML=chatH()};
 function chatH(){return CH.map(c=>`<div class="box" style="${c.r=="u"?"background:var(--bg)":""}"><div class="mu">${c.r=="u"?"أنت":"المساعد"}</div><div style="white-space:pre-wrap">${esc(c.t)}</div></div>`).join("")}
 function ai(){return `<h2>مساعدي الشخصي</h2><div class="box"><p class="mu">يعرف فريقك ونقاطك وأهدافك، ويكتب لك الخطط والرسائل.</p><div class="row">${["خطة يومي اليوم","رسالة تحفيز لأضعف عضو","مراجعة أسبوعي","كيف أصل لهدفي الشهري"].map(q=>`<button class="btn g s" onclick="ask('${q}')">${q}</button>`).join("")}</div></div><div id="chat">${chatH()}</div><div class="box"><textarea id="aq" rows="2" placeholder="اكتب سؤالك..."></textarea><div style="margin-top:8px"><button class="btn" onclick="ask($('#aq').value)">إرسال</button></div></div>`}
-async function ask(q){q=(q||"").trim();if(!q||busy)return;busy=true;CH.push({r:"u",t:q},{r:"a",t:"..."});render();
- try{const sm=await claude.use("sample");if(!sm)throw{code:"na"};
+async function ask(q){q=(q||"").trim();if(!q||busy)return;busy=true;CH.push({r:"u",t:q},{r:"a",t:"جارٍ التفكير..."});render();
+ try{if(!window.claude)throw{code:"na"};const sm=await claude.use("sample");if(!sm)throw{code:"na"};
   const ctx={اليوم:today(),هدف_النقاط_للفرد:S.set.target,أشهر:S.set.months,فريق:S.team.map(m=>({اسم:m.n,نقاط:m.pts,خط:m.ln,مكان:m.pl})),مهام:S.set.tasks,نقاطي_الشهر:myPts(),دخلي_الشهر:myInc(),هدف_نقاطي:S.set.goalPts,هدف_دخلي:S.set.goalInc,أيام_متبقية:daysLeft()};
   const p="أنت مساعد شخصي لقائد في شركة DXN يبني فريقاً من 6 أشخاص نحو وكيل نجم ثم الماسي. أجب بالعربية، باختصار وبخطوات عملية، ولا تخترع أرقاماً. بيانات التطبيق: "+JSON.stringify(ctx)+"\nالمحادثة:\n"+CH.slice(0,-2).slice(-6).map(c=>(c.r=="u"?"المستخدم: ":"المساعد: ")+c.t).join("\n")+"\nالسؤال: "+q;
-  const r=await sm(p,{cache:false,onText:x=>{CH[CH.length-1].t=x.text;upd()}});CH[CH.length-1].t=r.text}
- catch(e){CH[CH.length-1].t=e&&e.code=="not_granted"?"لم تسمح باستخدام المساعد.":e&&e.code=="rate_limited"?"المحاولات كثيرة، انتظر قليلاً.":"المساعد غير متاح الآن في هذه الصفحة."}
+  const r=await sm(p,{cache:false,modelTier:"quick",onText:x=>{CH[CH.length-1].t=x.text;upd()}});CH[CH.length-1].t=r.text}
+ catch(e){CH[CH.length-1].t=aiErr(e)}
  busy=false;render()}
 render();
 </script>
